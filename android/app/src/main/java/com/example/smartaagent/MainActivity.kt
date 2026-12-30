@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -23,19 +24,25 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,9 +52,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -298,6 +308,7 @@ fun AgentScreen(
     vm: AgentViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
     var showSettings by remember { mutableStateOf(false) }
 
@@ -483,9 +494,9 @@ fun AgentScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(vm.lines) { line ->
-                Row(
+                Column(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start
+                    horizontalAlignment = if (line.fromUser) Alignment.End else Alignment.Start
                 ) {
                     Surface(
                         color = if (line.fromUser) Color(0xFF265394) else Color(0xFF1D2842),
@@ -505,6 +516,41 @@ fun AgentScreen(
                             lineHeight = 20.sp
                         )
                     }
+                    if (!line.fromUser) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(top = 2.dp, start = 2.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    onStopSpeak()
+                                    onSpeak(line.text)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.VolumeUp,
+                                    contentDescription = "Speak reply",
+                                    tint = Color(0xFF8CA6D9),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(line.text))
+                                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ContentCopy,
+                                    contentDescription = "Copy reply",
+                                    tint = Color(0xFF8CA6D9),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
             if (vm.busy) {
@@ -513,6 +559,28 @@ fun AgentScreen(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
+                    )
+                }
+            }
+        }
+
+        if (vm.lines.size == 1 && !vm.busy) {
+            Spacer(Modifier.height(6.dp))
+            val starters = listOf("வணக்கம்!", "Today's plan", "Tell a joke", "Tamil quote")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                starters.forEach { prompt ->
+                    SuggestionChip(
+                        onClick = {
+                            vm.input = prompt
+                            onStopSpeak()
+                            vm.send(onSpeak)
+                        },
+                        label = { Text(prompt, fontSize = 12.sp) }
                     )
                 }
             }
@@ -535,6 +603,20 @@ fun AgentScreen(
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
                     )
+                    if (vm.error.contains("server", ignoreCase = true) ||
+                        vm.error.contains("connect", ignoreCase = true) ||
+                        vm.error.contains("URL", ignoreCase = true)
+                    ) {
+                        TextButton(
+                            onClick = {
+                                vm.connectionStatus = ""
+                                showSettings = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text("Settings", color = Color(0xFFA6CEFF), fontSize = 12.sp)
+                        }
+                    }
                     IconButton(
                         onClick = { vm.error = "" },
                         modifier = Modifier.size(24.dp)
@@ -583,7 +665,16 @@ fun AgentScreen(
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("தமிழில் அல்லது English-ல்...", fontSize = 13.sp) },
                 maxLines = 3,
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(18.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(
+                    onSend = {
+                        if (!vm.busy && vm.input.isNotBlank()) {
+                            onStopSpeak()
+                            vm.send(onSpeak)
+                        }
+                    }
+                )
             )
 
             Button(

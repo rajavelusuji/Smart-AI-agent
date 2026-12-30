@@ -10,8 +10,8 @@ android {
         applicationId = "com.example.smartaagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         val rawApiBaseUrl = providers.gradleProperty("API_BASE_URL")
             .orElse("http://10.0.2.2:3000/")
             .get()
