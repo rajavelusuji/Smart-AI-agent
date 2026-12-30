@@ -163,6 +163,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     var input by mutableStateOf("")
     var busy by mutableStateOf(false)
     var isSpeaking by mutableStateOf(false)
+        private set
     var error by mutableStateOf("")
     var assistantState by mutableStateOf("Ready")
     var connectionStatus by mutableStateOf("")
@@ -177,7 +178,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSpeaking(active: Boolean) {
+    fun updateSpeaking(active: Boolean) {
         isSpeaking = active
         if (active) {
             assistantState = "Speaking..."
@@ -301,7 +302,7 @@ fun AgentScreen(
     var showSettings by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
-        registerSpeakingListener { speaking -> vm.setSpeaking(speaking) }
+        registerSpeakingListener { speaking -> vm.updateSpeaking(speaking) }
         onDispose { registerSpeakingListener {} }
     }
 
