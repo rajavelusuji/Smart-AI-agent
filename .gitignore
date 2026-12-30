@@ -1,0 +1,19 @@
+# Node.js
+server/node_modules/
+server/.env
+*.log
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# OS / IDE
+.DS_Store
+.idea/
+*.iml
