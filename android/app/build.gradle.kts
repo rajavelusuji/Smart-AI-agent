@@ -10,9 +10,23 @@ android {
         applicationId = "com.example.smartaagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000/\"")
+        versionCode = 3
+        versionName = "1.2"
+        val rawApiBaseUrl = providers.gradleProperty("API_BASE_URL")
+            .orElse("http://10.0.2.2:3000/")
+            .get()
+            .trim()
+        val normalizedApiBaseUrl = if (rawApiBaseUrl.isBlank()) {
+            "http://10.0.2.2:3000/"
+        } else if (rawApiBaseUrl.endsWith("/")) {
+            rawApiBaseUrl
+        } else {
+            "$rawApiBaseUrl/"
+        }
+        val escapedApiBaseUrl = normalizedApiBaseUrl
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        buildConfigField("String", "API_BASE_URL", "\"$escapedApiBaseUrl\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

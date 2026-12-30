@@ -2,8 +2,19 @@ name: Build Smart AI Agent APK
 
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Optional deployed HTTPS backend URL ending in / (example: https://your-service.example/). Leave blank for default http://10.0.2.2:3000/."
+        required: false
+        type: string
+        default: ""
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -17,18 +28,29 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: "8.9"
 
       - name: Build APK
-        run: gradle -p android assembleDebug
+        working-directory: android
+        shell: bash
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            gradle --no-daemon assembleDebug -PAPI_BASE_URL="$API_BASE_URL"
+          else
+            gradle --no-daemon assembleDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Smart-AI-Agent-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
