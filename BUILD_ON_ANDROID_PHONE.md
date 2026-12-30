@@ -1,32 +1,30 @@
-# Build Smart AI Agent APK using only your Android phone
+# Download, Build & Install Smart AI Agent APK on Your Android Phone
 
-This project uses GitHub Actions to compile the APK in the cloud. You do not need Android Studio on your phone.
+You do not need a computer or Android Studio to install or rebuild this APK.
 
-## A. Upload the project to GitHub
-1. Open https://github.com in Chrome and sign in. Use a private repository named `Smart-AI-Agent`.
-2. Extract this ZIP with your phone's Files app.
-3. Upload the project contents (not the ZIP itself) to the repository's `main` branch. Ensure `.github/workflows/build-apk.yml` is included. If folder upload is unavailable in mobile view, use Chrome's Desktop site mode.
+## 1. Download the APK directly (easiest)
+1. Open this repository on GitHub in Chrome.
+2. Tap **Releases** and open the latest release (for example **Smart AI Agent v1.3.0**).
+3. Tap `Smart-AI-Agent-debug.apk` to download it directly (no unzip needed).
 
-## B. Build the APK
-1. Open the repository and tap **Actions**. Enable workflows if GitHub asks.
-2. Select **Build Smart AI Agent APK** → **Run workflow** → **Run workflow**.
-3. Wait for the run to finish successfully. Open the run and scroll to **Artifacts**.
-4. Download `Smart-AI-Agent-debug-APK`, extract that downloaded ZIP, and locate `app-debug.apk`.
+> Alternatively, open **Actions → Build Smart AI Agent APK**, open the latest green run, and download the `Smart-AI-Agent-APK` artifact ZIP, then extract `app-debug.apk`.
 
-## C. Install on Android
-1. Tap `app-debug.apk` in Files.
-2. If prompted, allow Files (or your browser) to install unknown apps for this install.
-3. Return to the APK, tap **Install**, then open Smart AI Agent.
-4. Turn off the install-unknown-apps permission again if you enabled it.
+## 2. Install on Android
+1. Open your phone's **Files** app and tap the downloaded `.apk`.
+2. If prompted, allow your browser or Files app to **Install unknown apps**.
+3. Tap **Install**, then open **Smart AI Agent**.
+4. You can turn off the **Install unknown apps** permission afterward.
 
-## AI connection requirements
-The app shell can build without a backend URL, but AI chat will not work until the included `server/` is deployed to an HTTPS Node.js host. Re-run the workflow and enter the full backend URL ending in `/` in `api_base_url` (for example `https://your-service.example/`). Do not put API keys in this field.
+## 3. Connect your AI backend (no APK rebuild needed)
+The app works immediately after install, and you can connect any deployed backend straight from the app:
+1. Deploy the `server/` folder to an HTTPS host (for example, Render using the included `render.yaml` Blueprint).
+2. Add `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as **server environment variables** — never put keys inside the APK or GitHub files.
+3. Visit `https://YOUR_BACKEND_HOST/health` in your browser and confirm it returns `{"ok":true,"providers":{...}}`.
+4. Open **Smart AI Agent** → tap the **Settings (gear)** icon → paste `https://YOUR_BACKEND_HOST/` → tap **Test Connection** → **Save**.
 
-Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as server environment secrets. Never put keys in the Android source, APK, GitHub files, chat, or screenshots. A trusted adult should manage API accounts, keys, and any billing.
-
-The server has `/health` and `/chat` routes. Visiting `https://YOUR_BACKEND_HOST/health` should return `{"ok":true}`.
-
-The avatar is an illustration with simple animation, not full 3D lip-sync. The included README documents other limitations.
-
-## If the build fails
-Open the failed run → **Build debug APK** step → copy the first error message (never share API keys) and use it to troubleshoot.
+## 4. Rebuild a custom APK anytime
+1. Open **Actions → Build Smart AI Agent APK → Run workflow**.
+2. Optionally fill in:
+   - `api_base_url`: your HTTPS server URL ending in `/`
+   - `release_tag`: a version tag such as `v1.3.1` to publish a GitHub Release automatically
+3. Wait about 1 minute for both **Test backend server** and **Build Android APK** to turn green.

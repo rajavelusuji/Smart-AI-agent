@@ -1,56 +1,53 @@
 # Smart AI Agent — Animated Assistant Edition
 
-Android starter project with a 3D-style female assistant illustration, animated listening/thinking/speaking states,
-Tamil-first Android TextToSpeech, voice input, text chat, OpenAI/Gemini provider switching, and safe Android shortcuts.
+Android AI assistant built with Kotlin + Jetpack Compose and a Node.js backend supporting both **OpenAI** and **Gemini** with Tamil-first voice input/output.
 
-## What is included
-- Kotlin + Jetpack Compose Android app
-- Animated avatar presentation (breathing/pulse and status changes)
-- Tamil-first speech output using Android TextToSpeech
-- Speech input using Android's speech-recognition activity
-- OpenAI Responses API backend route
-- Gemini text-generation backend route
-- Open Dialer and Open WhatsApp shortcuts
-- Generated assistant avatar artwork
+## Features
+- **Animated avatar & custom launcher icons** (`mipmap-*` icons generated from the assistant portrait) with pulsing Ready / Listening / Thinking / Speaking states
+- **Tamil-first voice output** (`ta-IN` with automatic fallback to English `en-IN`), **Stop** button, and replay/copy buttons on every assistant reply
+- **Voice input** via Android speech recognition with a `தமிழ்` / `EN` language toggle
+- **OpenAI & Gemini switching** with sanitized multi-turn conversation history
+- **In-app Settings dialog** to change the backend server URL without rebuilding the APK, run a live **Test Connection** (`/health`), and toggle auto-speak replies
+- **Quick starter prompts** (`வணக்கம்!`, `Today's plan`, `Tell a joke`, `Tamil quote`) and keyboard **Send** action
+- **Safe Android shortcuts** for Dialer and WhatsApp (user always confirms calls and messages)
+- **Automated CI/CD** in [android.yml](.github/workflows/android.yml): runs backend unit tests, builds the APK, uploads it as an artifact, and publishes a direct-download **GitHub Release** on `v*` tags (or manual `release_tag` input)
 
 ## Requirements
-- Android Studio (recent stable), JDK 17, Android SDK 35
-- Node.js 20+
-- Android device/emulator, internet connection
-- A trusted adult should manage API accounts, keys, and any billing.
+- Android phone (Android 8.0+ / API 26+) or emulator
+- Node.js 20+ (for the backend server)
+- OpenAI API key and/or Gemini API key stored **only on the server** (never inside the APK or GitHub source)
 
-## Run backend
+## Run the backend locally
 ```bash
 cd server
 cp .env.example .env
-# Put API keys in .env on the server only; never inside the APK.
+# Add OPENAI_API_KEY and/or GEMINI_API_KEY in server/.env
 npm install
+npm test
 npm start
 ```
-Server default: `http://localhost:3000`
+Default address: `http://localhost:3000`  
+Health check: `GET /health` → `{"ok":true,"providers":{"openai":...,"gemini":...}}`
 
-## Run Android
-Open `android/` in Android Studio.
-For emulator testing the app is configured for `http://10.0.2.2:3000/`.
-For a physical phone, change `API_BASE_URL` in `android/app/build.gradle.kts` to your computer's LAN address
-for local testing, or preferably a deployed HTTPS backend URL.
+## Deploy the backend (HTTPS)
+The included backend is ready for cloud HTTPS hosting:
+- **Render (recommended, free tier)**: Connect this repo in Render using the root `render.yaml` Blueprint, then set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` in Render's Environment tab.
+- **Docker**: Build from `server/Dockerfile`:
+  ```bash
+  docker build -t smart-ai-agent-server ./server
+  docker run -p 3000:3000 -e GEMINI_API_KEY=your_key smart-ai-agent-server
+  ```
 
-Then sync Gradle and choose Run. To create an APK: Build > Build APK(s).
+After deploying, open **Smart AI Agent** on your phone → tap the **Settings** gear icon → paste your HTTPS URL (for example `https://your-service.onrender.com/`) → tap **Test Connection** → **Save**.
 
-## Tamil voice quality
-The app requests Android's Tamil (India) voice (`ta-IN`). Actual voice quality depends on the installed
-speech engine and Tamil voice data on the device. Install/enable a Tamil voice in Android text-to-speech
-settings if the device does not have one. This is not a cloned human voice.
+## Build or download the APK
+- **GitHub Releases (easiest on a phone)**: Download `Smart-AI-Agent-debug.apk` directly from this repository's **Releases** page — no ZIP extraction required.
+- **GitHub Actions**: Run **Actions → Build Smart AI Agent APK → Run workflow**. Optionally pass `api_base_url` to bake in a default server URL and `release_tag` (e.g. `v1.3.0`) to publish a release.
+- **Android Studio**: Open `android/`, sync Gradle (JDK 17, Gradle 8.9, SDK 35), and run **Build → Build APK(s)**. Emulator default is `http://10.0.2.2:3000/`.
 
-## Important limitations
-- The avatar art is a static illustration with Compose breathing/pulse animation; it is not full 3D skeletal animation
-  and its mouth is not lip-synced to speech. A production lip-sync character needs a Rive/Live2D/3D asset and
-  viseme or audio-driven animation integration.
-- Speech recognition opens only after the user taps the microphone. No background listening.
-- Calling uses the dialer, not silent direct calling. User confirms the call.
-- WhatsApp is opened only when the user taps its button. No silent messaging.
-- This ZIP is source code, not a compiled, signed, or tested APK.
-
-## Production checklist
-Add user authentication, HTTPS, per-user authorization, rate limits, quota controls, secure secret management,
-privacy notice/consent, delete-history controls, and device testing before release.
+## Notes & limitations
+- The avatar uses a static portrait with animated Compose rings/breathing rather than full 3D skeletal lip-sync.
+- Tamil TTS voice quality depends on the installed Tamil speech engine/voice data on the device.
+- Speech recognition starts only when you tap the microphone. No background listening.
+- Calls open the dialer and WhatsApp opens directly; the app never places calls or sends messages silently.
+- Before public distribution, add user authentication, per-user quotas, tighter `ALLOWED_ORIGINS`, and a signed release keystore.

@@ -4,12 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: "Optional deployed HTTPS backend URL ending in / (example: https://your-service.example/). Leave blank for default http://10.0.2.2:3000/."
+        description: "Optional deployed HTTPS backend URL ending in / (example: https://your-service.onrender.com/). Leave blank for default http://10.0.2.2:3000/."
+        required: false
+        type: string
+        default: ""
+      release_tag:
+        description: "Optional Git tag to publish a GitHub Release with the APK attached (example: v1.3.0)."
         required: false
         type: string
         default: ""
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -17,8 +23,33 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  test-server:
+    name: Test backend server
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Run server tests
+        working-directory: server
+        run: npm test
+
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    needs: test-server
 
     steps:
       - name: Checkout
@@ -47,10 +78,59 @@ jobs:
             gradle --no-daemon assembleDebug
           fi
 
-      - name: Upload APK
+      - name: Prepare APK filename
+        shell: bash
+        run: |
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts)
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Smart-AI-Agent-v${VERSION_NAME}-debug.apk"
+          echo "APK_FILE=Smart-AI-Agent-v${VERSION_NAME}-debug.apk" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Smart-AI-Agent-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ env.APK_FILE }}
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: build
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Smart-AI-Agent-APK
+          path: dist
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          TARGET: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSIONED_APK=$(find dist -type f -name 'Smart-AI-Agent-v*-debug.apk' | head -n 1)
+          FALLBACK_APK=$(find dist -type f -name 'app-debug.apk' | head -n 1)
+          APK_TO_UPLOAD="${VERSIONED_APK:-$FALLBACK_APK}"
+          test -n "$APK_TO_UPLOAD"
+          cp "$APK_TO_UPLOAD" dist/Smart-AI-Agent-debug.apk
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_TO_UPLOAD" dist/Smart-AI-Agent-debug.apk -R "$REPO" --clobber
+          else
+            gh release create "$TAG" "$APK_TO_UPLOAD" dist/Smart-AI-Agent-debug.apk \
+              -R "$REPO" \
+              --target "$TARGET" \
+              --title "Smart AI Agent $TAG" \
+              --generate-notes
+          fi
